@@ -847,7 +847,7 @@ body:not(.ar-mode) #found{
 <!-- SCANNER MAIN STREET -->
 <div id="camera-container">
 <a-scene
-  mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiScanning: yes;"
+  mindar-image="imageTargetSrc: ./targets-jour-nuit.mind; autoStart: false; uiScanning: yes;"
   embedded
   color-space="sRGB"
   renderer="colorManagement: true"
@@ -863,6 +863,10 @@ body:not(.ar-mode) #found{
 <a-entity mindar-image-target="targetIndex: 6" id="target-6"></a-entity>
 <a-entity mindar-image-target="targetIndex: 7" id="target-7"></a-entity>
 <a-entity mindar-image-target="targetIndex: 8" id="target-8"></a-entity>
+<a-entity mindar-image-target="targetIndex: 9" id="target-9"></a-entity>
+<a-entity mindar-image-target="targetIndex: 10" id="target-10"></a-entity>
+<a-entity mindar-image-target="targetIndex: 11" id="target-11"></a-entity>
+<a-entity mindar-image-target="targetIndex: 12" id="target-12"></a-entity>
 </a-scene>
 </div>
 
@@ -2062,11 +2066,15 @@ function updateClock(){
 
 /* SCANNER MAIN STREET */
 
+// Les cibles nocturnes reprennent les histoires existantes.
+const nightTargets={4:9,7:10,5:11,8:12};
 const places=stories.map((s,index)=>({
   index,
   title:s.title,
-  target:$("#target-"+index),
-  detected:false
+  targets:[index,nightTargets[index]].filter(i=>i!==undefined).map(i=>$("#target-"+i)),
+  detectedTargets:new Set(),
+  get detected(){return this.detectedTargets.size>0;},
+  set detected(value){if(!value)this.detectedTargets.clear();}
 }));
 
 function hideBubble(){
@@ -2100,18 +2108,18 @@ function showBubble(index){
   found.classList.add("visible");
 }
 
-places.forEach(p=>{
-  p.target.addEventListener("targetFound",()=>{
+places.forEach(p=>p.targets.forEach(target=>{
+  target.addEventListener("targetFound",()=>{
     if(!cameraRequested)return;
 
-    p.detected=true;
+    p.detectedTargets.add(target);
     showBubble(p.index);
   });
 
-  p.target.addEventListener("targetLost",()=>{
-    p.detected=false;
+  target.addEventListener("targetLost",()=>{
+    p.detectedTargets.delete(target);
 
-    if(activePlace===p.index){
+    if(activePlace===p.index&&!p.detected){
       activePlace=null;
       hideBubble();
 
@@ -2119,7 +2127,7 @@ places.forEach(p=>{
       if(next!==null)showBubble(next);
     }
   });
-});
+}));
 
 function openStory(){
   if(!cameraRequested||activePlace===null)return;
