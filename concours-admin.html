@@ -1,0 +1,389 @@
+ <!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071631">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Magic Makers">
+<link rel="apple-touch-icon" href="apple-touch-icon.PNG">
+<title>Magic Makers | Concours</title>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+min-height:100vh;
+background:radial-gradient(ellipse at top,#234477,#071631 65%);
+background-attachment:fixed;
+color:white;
+font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+}
+main{
+max-width:650px;
+margin:auto;
+padding:35px 18px 60px;
+}
+header{text-align:center;margin-bottom:30px}
+h1,h2{color:#f4d99b;font-weight:500}
+h1{font-size:30px}
+h2{font-size:22px}
+p{line-height:1.6}
+.small{font-size:13px;color:#c3cfe3}
+.panel{
+padding:22px;
+margin:16px 0;
+border:1px solid #ffffff50;
+border-radius:22px;
+background:#102344bb;
+backdrop-filter:blur(15px);
+}
+.gold{border-color:#d6b66e}
+input,button{
+font:inherit;
+width:100%;
+padding:15px;
+border-radius:14px;
+margin:7px 0;
+}
+input{
+background:#071631;
+color:white;
+border:1px solid #ffffff60;
+font-size:16px;
+}
+button{
+border:0;
+background:linear-gradient(110deg,#c69c50,#f9e4ad);
+color:#071631;
+font-weight:600;
+cursor:pointer;
+}
+button:disabled{opacity:.5}
+.secondary{background:#263c60;color:white}
+.danger{background:#913b48;color:white}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{text-align:center}
+.number{font-size:32px;color:#f4d99b}
+.entry{
+border:1px solid #ffffff30;
+border-radius:16px;
+padding:17px;
+margin:14px 0;
+background:#07163199;
+overflow-wrap:anywhere;
+}
+.entry h3{color:#f4d99b;margin-top:0}
+.actions{display:flex;gap:8px}
+.actions button{font-size:13px}
+[hidden]{display:none!important}
+#message{text-align:center;color:#f4d99b}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<div style="color:#e8c77e;font-size:13px;letter-spacing:2px">
+✦ MINIDISNEYLAND RÉUNION ✦
+</div>
+<h1>Magic Makers</h1>
+<p class="small">ADMINISTRATION DU CONCOURS</p>
+</header>
+
+<section id="login" class="panel gold">
+<h2>Espace privé</h2>
+<p>Bienvenue dans votre espace de gestion.</p>
+<form id="loginForm">
+<input id="email" type="email" placeholder="Adresse e-mail" autocomplete="username" required>
+<input id="password" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+<button type="submit">Se connecter</button>
+</form>
+</section>
+
+<section id="dashboard" hidden>
+
+<div class="panel gold">
+<h2>Un nouveau nom, la même magie</h2>
+<p id="status">Synchronisation...</p>
+<button id="toggle" disabled>Chargement...</button>
+</div>
+
+<div class="stats">
+<div class="panel stat">
+<div class="number" id="total">0</div>
+Propositions
+</div>
+<div class="panel stat">
+<div class="number" id="people">0</div>
+Participants
+</div>
+</div>
+
+<div class="panel">
+<h2>✦ Les idées magiques</h2>
+<input id="search" placeholder="Rechercher une proposition...">
+<button id="filter" class="secondary">Afficher les favoris</button>
+<button id="export" class="secondary">Exporter les propositions</button>
+<div id="entries"></div>
+</div>
+
+<button id="logout" class="secondary">Se déconnecter</button>
+</section>
+
+<p id="message" role="status"></p>
+<p class="small" style="text-align:center">
+✦ La magie de demain s'écrit ensemble ✦
+</p>
+</main>
+
+<script>
+firebase.initializeApp({
+apiKey:"AIzaSyB5aEXpFQnDSzxQ1W9HCaPnUT0dcp9UXiE",
+authDomain:"minidisneyland-reunion.firebaseapp.com",
+databaseURL:"https://minidisneyland-reunion-default-rtdb.europe-west1.firebasedatabase.app",
+projectId:"minidisneyland-reunion",
+appId:"1:951653607460:web:c5bdcfca35c335ca1790b1"
+});
+
+const ADMIN="yuAhNGw7ulhEimoC4OnpzZ8Rtf03";
+const auth=firebase.auth();
+const db=firebase.database();
+const $=id=>document.getElementById(id);
+const statusRef=db.ref("concours/ouvert");
+const entriesRef=db.ref("concours/participations");
+const favoritesRef=db.ref("concours/favoris");
+
+let opened=false;
+let ready=false;
+let connected=false;
+let busy=false;
+let entries=[];
+let favorites={};
+let onlyFavorites=false;
+
+function message(t){
+$("message").textContent=t;
+}
+
+function isAdmin(){
+return auth.currentUser && auth.currentUser.uid===ADMIN;
+}
+
+function updateButton(){
+$("toggle").disabled=!ready||!connected||busy||!isAdmin();
+}
+
+function onConnection(s){
+connected=s.val()===true;
+updateButton();
+}
+
+function onStatus(s){
+opened=s.val()===true;
+ready=true;
+$("status").textContent=opened?"🟢 Concours ouvert":"🔴 Concours fermé";
+$("toggle").textContent=opened?"Fermer le concours":"Ouvrir le concours";
+$("toggle").className=opened?"danger":"";
+updateButton();
+}
+
+function onEntries(s){
+entries=Object.entries(s.val()||{}).map(([id,v])=>({...v,id}));
+entries.sort((a,b)=>(b.date||0)-(a.date||0));
+render();
+}
+
+function onFavorites(s){
+favorites=s.val()||{};
+render();
+}
+
+function error(){
+message("Accès refusé ou problème de connexion. Vérifiez les règles Firebase.");
+}
+
+function stop(){
+statusRef.off("value",onStatus);
+entriesRef.off("value",onEntries);
+favoritesRef.off("value",onFavorites);
+db.ref(".info/connected").off("value",onConnection);
+entries=[];
+favorites={};
+ready=false;
+connected=false;
+$("entries").replaceChildren();
+$("total").textContent="0";
+$("people").textContent="0";
+$("search").value="";
+$("status").textContent="Synchronisation...";
+$("toggle").textContent="Chargement...";
+updateButton();
+}
+
+$("loginForm").onsubmit=async e=>{
+e.preventDefault();
+message("Connexion...");
+try{
+await auth.signInWithEmailAndPassword(
+$("email").value.trim(),
+$("password").value
+);
+}catch(e){
+message("Connexion impossible. Vérifiez vos identifiants.");
+}
+$("password").value="";
+};
+
+auth.onAuthStateChanged(async user=>{
+stop();
+$("dashboard").hidden=true;
+$("login").hidden=false;
+
+if(!user)return;
+
+if(user.uid!==ADMIN){
+await auth.signOut();
+message("Ce compte n'est pas autorisé.");
+return;
+}
+
+$("login").hidden=true;
+$("dashboard").hidden=false;
+message("");
+
+statusRef.on("value",onStatus,error);
+entriesRef.on("value",onEntries,error);
+favoritesRef.on("value",onFavorites,error);
+db.ref(".info/connected").on("value",onConnection);
+});
+
+$("toggle").onclick=async()=>{
+if(!isAdmin()||!ready||!connected||busy)return;
+if(!confirm(opened?"Fermer le concours ?":"Ouvrir le concours ?"))return;
+busy=true;
+updateButton();
+try{
+await statusRef.set(!opened);
+message("Statut enregistré.");
+}catch(e){error()}
+finally{busy=false;updateButton()}
+};
+
+function addText(parent,tag,value){
+const el=document.createElement(tag);
+el.textContent=value;
+parent.appendChild(el);
+return el;
+}
+
+function render(){
+if(!isAdmin())return;
+
+$("total").textContent=entries.length;
+$("people").textContent=new Set(
+entries.map(v=>String(v.email||"").trim().toLowerCase()).filter(Boolean)
+).size;
+
+const list=$("entries");
+list.replaceChildren();
+
+const query=$("search").value.toLowerCase();
+
+const filtered=entries.filter(v=>{
+if(onlyFavorites&&!favorites[v.id])return false;
+return [v.nom,v.idee,v.email,v.raison].join(" ").toLowerCase().includes(query);
+});
+
+if(!filtered.length){
+addText(list,"p","Aucune proposition à afficher.");
+}
+
+filtered.forEach(v=>{
+const card=document.createElement("article");
+card.className="entry";
+
+addText(card,"h3",(favorites[v.id]?"★ ":"")+(v.idee||""));
+addText(card,"p",v.nom||"");
+addText(card,"p",v.email||"");
+addText(card,"p",v.raison||"");
+
+if(v.date){
+addText(card,"p",new Date(v.date).toLocaleString("fr-FR")).className="small";
+}
+
+const actions=document.createElement("div");
+actions.className="actions";
+
+const star=addText(actions,"button",favorites[v.id]?"★ Retirer":"☆ Favori");
+star.onclick=async()=>{
+if(!isAdmin()||!connected)return;
+try{
+await favoritesRef.child(v.id).set(favorites[v.id]?null:true);
+}catch(e){error()}
+};
+
+const del=addText(actions,"button","Supprimer");
+del.className="danger";
+del.onclick=async()=>{
+if(!isAdmin()||!connected)return;
+if(!confirm("Supprimer définitivement cette proposition ?"))return;
+try{
+await db.ref().update({
+["concours/participations/"+v.id]:null,
+["concours/favoris/"+v.id]:null
+});
+}catch(e){error()}
+};
+
+card.appendChild(actions);
+list.appendChild(card);
+});
+}
+
+$("search").oninput=render;
+
+$("filter").onclick=()=>{
+onlyFavorites=!onlyFavorites;
+$("filter").textContent=onlyFavorites?"Afficher toutes les propositions":"Afficher les favoris";
+render();
+};
+
+function csv(v){
+let s=String(v??"");
+if(/^[\s]*[=+\-@]/.test(s))s="'"+s;
+return '"'+s.replace(/"/g,'""')+'"';
+}
+
+$("export").onclick=()=>{
+if(!isAdmin())return;
+if(!entries.length){
+message("Aucune proposition à exporter.");
+return;
+}
+const rows=[["Nom","Proposition","Justification","Email","Date","Favori"]];
+entries.forEach(v=>rows.push([
+v.nom,v.idee,v.raison,v.email,
+v.date?new Date(v.date).toLocaleString("fr-FR"):"",
+favorites[v.id]?"Oui":"Non"
+]));
+const blob=new Blob(
+["\uFEFF"+rows.map(r=>r.map(csv).join(";")).join("\r\n")],
+{type:"text/csv;charset=utf-8"}
+);
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="participations-concours.csv";
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+
+$("logout").onclick=()=>auth.signOut();
+</script>
+</body>
+</html>
