@@ -64,6 +64,7 @@ card.innerHTML=`
 <h2>✦ Un nouveau nom, la même magie ✦</h2>
 
 <p>
+En 2027, célébrons ensemble 20 ans de magie !
 Et si vous écriviez avec nous le prochain
 chapitre de notre histoire ?
 </p>
@@ -92,14 +93,30 @@ section.innerHTML=`
 <div class="panel glass">
 
 <p>
-Après de merveilleux moments partagés à vos côtés,
-notre univers magique s'apprête à ouvrir
-un nouveau chapitre.
+En 2027, notre univers enchanté célébrera
+ses <strong style="color:#f4d99b">20 ans de magie</strong>,
+de rêves et de merveilleux souvenirs
+partagés à vos côtés.
 </p>
 
 <p>
-Laissez parler votre imagination et imaginez
-le futur nom de notre univers enchanté.
+À l’occasion de cet anniversaire si particulier,
+nous avons décidé de tourner une nouvelle page
+de notre histoire en donnant un nouveau nom
+à notre univers.
+</p>
+
+<p>
+Mais parce que vous faites partie de cette
+belle aventure, nous souhaitons écrire
+ce nouveau chapitre avec vous.
+</p>
+
+<p>
+Laissez parler votre imagination,
+votre créativité et votre âme d’enfant…
+Imaginez le nom qui fera briller
+la magie de demain !
 </p>
 
 <div style="
@@ -114,12 +131,15 @@ margin:20px 0;
 <div style="font-size:35px">🎁</div>
 
 <h2 style="color:#f4d99b">
-À gagner
+Une récompense exclusive à gagner
 </h2>
 
 <p>
-Une soirée privée exclusive
-dans notre univers enchanté !
+Le gagnant remportera une
+<strong>soirée privée exclusive en avant-première</strong>,
+avant même l’ouverture au public,
+pour découvrir notre univers enchanté
+et les nouveautés de cette année anniversaire.
 </p>
 
 </div>
